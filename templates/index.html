@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatGPT Student Filter - Tự Động Kiểm Tra & Lọc Hàng Loạt</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #080d1a;
+      color: #e2e8f0;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .badge-pulse {
+      animation: pulse-glow 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: .65; transform: scale(1.1); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- TOP HEADER -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+        <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base font-bold text-white tracking-tight">ChatGPT SheerID Student Auto Checker</h1>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">Auto Login v3.0</span>
+        </div>
+        <p class="text-xs text-slate-400">Tự động đăng nhập Email, Pass, 2FA & Lọc chuẩn: <span class="text-emerald-400 font-semibold">Ảnh 2/Form = Đạt</span>, <span class="text-rose-400 font-semibold">use-cases/students = Loại</span></p>
+      </div>
+    </div>
+
+    <!-- HEADER RIGHT CONTROLS -->
+    <div class="flex items-center flex-wrap gap-2.5">
+      <button onclick="exportBusinessEligible()" class="flex items-center gap-2 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold shadow-md shadow-teal-600/30 transition-all">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+        <span>📥 Xuất Business ĐẠT</span>
+      </button>
+
+      <button onclick="exportEligibleOnly()" class="flex items-center gap-2 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold shadow-md shadow-emerald-600/30 transition-all">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+        <span>📥 Xuất Student ĐẠT</span>
+      </button>
+
+      <button onclick="cleanDisqualifiedAccounts()" class="flex items-center gap-1.5 px-3 py-1.5 bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition-all">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+        <span>Xóa nick ĐÃ NHẬN</span>
+      </button>
+      <button onclick="deleteAllAccounts()" class="px-3 py-1.5 text-rose-300 hover:bg-rose-900 border border-rose-700 rounded-lg text-xs font-semibold">Xóa tất cả tài khoản</button>
+
+      <div class="h-6 w-px bg-slate-800 mx-1"></div>
+
+      <div class="flex items-center gap-1.5 px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs" title="Đồng hồ đếm ngược chu kỳ đổi mã 2FA TOTP 30s">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <span class="text-slate-400 text-[11px]">2FA Live:</span>
+        <span id="totp-timer" class="mono font-semibold text-cyan-300 text-[11px]">30s</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER (SPLIT 2 COLUMNS: DIRECT QUICK INPUT & LIVE RESULTS) -->
+  <main class="flex-1 max-w-[1780px] w-full mx-auto p-5 grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+    <!-- LEFT COLUMN: DIRECT QUICK INPUT CONSOLE (4 Cols / 12) -->
+    <div class="xl:col-span-4 flex flex-col gap-4">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col gap-3 sticky top-20">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider">Nhập dữ liệu kiểm tra</h2>
+          </div>
+          <button onclick="fillSampleData()" class="text-indigo-400 hover:text-indigo-300 text-xs font-medium hover:underline">Chèn mẫu thử nghiệm</button>
+        </div>
+
+        <div class="text-[11px] text-slate-400 bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex flex-col gap-1">
+          <div class="text-slate-300 font-semibold">Định dạng chuẩn (mỗi dòng 1 tài khoản):</div>
+          <div class="mono text-indigo-300 font-bold select-all text-[11px]">
+            email | mật khẩu | khóa TOTP
+          </div>
+          <div class="text-[10px] text-slate-400 leading-relaxed">
+            <span class="text-teal-300 font-semibold">Kiểm tra Business</span> chỉ cần 3 trường trên, không cần nhập link. Hỗ trợ phân cách <span class="mono">|</span>, <span class="mono">----</span>, tab Excel, dấu phẩy. (Tùy chọn thêm <span class="mono">| đường link</span> chỉ dùng cho GPT Student nếu khác link mặc định).
+          </div>
+        </div>
+
+        <!-- FAST INPUT TEXTAREA -->
+        <div>
+          <textarea id="quick-textarea" rows="12" oninput="previewQuickCount()" placeholder="Dán danh sách tài khoản vào đây...&#10;user01@gmail.com|MatKhau@2026|JBSWY3DPEHPK3PXP&#10;user02@gmail.com|MatKhau#123|HXDMVJECJJWSRB3H" class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl p-3 mono text-xs text-slate-200 placeholder-slate-600 outline-none resize-none leading-relaxed"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <div id="quick-count-preview" class="mono text-indigo-400 font-bold">0 tài khoản hợp lệ</div>
+          <button onclick="document.getElementById('quick-textarea').value = ''; previewQuickCount();" class="hover:text-rose-400 text-slate-500">Xóa ô nhập</button>
+        </div>
+
+        <!-- AUTOMATION OPTIONS -->
+        <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 flex flex-col gap-2 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input type="checkbox" id="opt-show-browser" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 cursor-pointer" />
+            <span class="font-medium text-slate-200">Hiển thị cửa sổ trình duyệt (Headed)</span>
+          </label>
+          <p class="text-[10px] text-slate-500 pl-6">Khuyên dùng bật để bạn nhìn thấy trình duyệt tự gõ Pass/2FA và hỗ trợ click giải captcha nếu Turnstile xuất hiện.</p>
+
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300 pt-1">
+            <input type="checkbox" id="opt-append" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 cursor-pointer" />
+            <span>Thêm tiếp vào danh sách (Bỏ qua tài khoản đã có)</span>
+          </label>
+        </div>
+
+        <!-- BIG ACTION BUTTONS -->
+        <div class="flex flex-col gap-2 pt-1">
+          <button onclick="startBatchCheck(false, true)" title="Dán danh sách email|mật khẩu|TOTP để tự động đăng nhập và kiểm tra ưu đãi Business lần lượt từng tài khoản. Khi ô nhập trống, kiểm tra các dòng đã chọn hoặc toàn bộ danh sách." class="w-full py-3 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-teal-950/40 flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span>Kiểm tra Business</span>
+          </button>
+
+          <button onclick="startBatchCheck(true, true)" title="Chỉ kiểm tra các tài khoản chưa kiểm tra Business (bỏ qua các nick đã có kết quả ĐẠT / KHÔNG ĐẠT)." class="w-full py-2 bg-teal-950/70 hover:bg-teal-800/80 text-teal-200 border border-teal-700/60 rounded-xl text-xs font-semibold transition-colors">
+            Quét Business chưa kiểm tra
+          </button>
+
+          <button onclick="submitAndStartAutoCheck()" class="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-indigo-950/30 flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            <span>⚡ Nạp và kiểm tra GPT Student</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="submitOnlyImport()" class="py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold">Chỉ nạp danh sách</button>
+            <button id="btn-trigger-all-pending" onclick="startBatchCheck(true)" class="py-2 bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white rounded-lg text-xs font-semibold transition-colors">Quét Student còn chờ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: STATS & RESULTS DASHBOARD (8 Cols / 12) -->
+    <div class="xl:col-span-8 flex flex-col gap-4">
+
+      <!-- REAL-TIME PROGRESS BANNER -->
+      <div id="progress-container" class="hidden bg-slate-900 border border-emerald-500/40 rounded-xl p-3.5 shadow-xl shadow-emerald-950/20">
+        <div class="flex items-center justify-between text-xs mb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="progress-mode-label" class="font-bold text-emerald-400">Đang kiểm tra</span>
+            <span id="progress-account" class="mono text-white font-semibold">...</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="mono text-slate-300 font-bold" id="progress-counter">0 / 0</div>
+            <button onclick="stopBatchCheck()" class="px-2.5 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px] font-bold">Dừng</button>
+          </div>
+        </div>
+        <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+          <div id="progress-bar" class="bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- 4 KEY BIG METRICS -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <!-- ĐẠT YÊU CẦU (ẢNH 2 / FORM SHEERID) -->
+        <div onclick="setFilter('eligible')" class="cursor-pointer bg-emerald-950/40 hover:bg-emerald-950/60 border-2 border-emerald-500/60 p-4 rounded-xl transition-all shadow-lg shadow-emerald-950/40 relative overflow-hidden group">
+          <div class="absolute -right-3 -top-3 w-16 h-16 bg-emerald-500/15 rounded-full blur-md"></div>
+          <div class="text-xs font-bold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wider">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 badge-pulse"></span>
+            ĐẠT YÊU CẦU
+          </div>
+          <div class="text-3xl font-black text-emerald-300 mt-1" id="stat-eligible">0</div>
+          <div class="text-[11px] text-emerald-400/90 mt-0.5 font-medium">Ảnh 2 hoặc Form SheerID</div>
+        </div>
+
+        <!-- ĐÃ NHẬN ƯU ĐÃI (LOẠI) -->
+        <div onclick="setFilter('claimed')" class="cursor-pointer bg-rose-950/30 hover:bg-rose-950/50 border border-rose-500/40 p-4 rounded-xl transition-all shadow-sm">
+          <div class="text-xs font-bold text-rose-400 flex items-center gap-1.5 uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+            ĐÃ NHẬN (LOẠI)
+          </div>
+          <div class="text-3xl font-extrabold text-rose-300 mt-1" id="stat-claimed">0</div>
+          <div class="text-[11px] text-rose-400/80 mt-0.5">use-cases/students</div>
+        </div>
+
+        <!-- SAI PASS / LỖI -->
+        <div onclick="setFilter('login_error')" class="cursor-pointer bg-slate-900/80 hover:bg-amber-950/30 border border-slate-800 hover:border-amber-500/40 p-4 rounded-xl transition-all shadow-sm">
+          <div class="text-xs font-semibold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            SAI PASS / LỖI
+          </div>
+          <div class="text-2xl font-bold text-amber-300 mt-1" id="stat-login-error">0</div>
+          <div class="text-[11px] text-amber-500/80 mt-0.5">Không đăng nhập được</div>
+        </div>
+
+        <!-- CHỜ KIỂM TRA -->
+        <div onclick="setFilter('pending')" class="cursor-pointer bg-slate-900/80 hover:bg-slate-800 border border-slate-800 p-4 rounded-xl transition-all shadow-sm">
+          <div class="text-xs font-semibold text-slate-400 flex items-center gap-1.5 uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+            CHỜ KIỂM TRA
+          </div>
+          <div class="text-2xl font-bold text-slate-300 mt-1" id="stat-pending">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Tổng số nick: <span id="stat-total" class="font-bold text-white">0</span></div>
+        </div>
+      </div>
+
+      <!-- FILTER TABS & SEARCH -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col gap-2 shadow-md">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center flex-wrap gap-1 text-xs font-medium" id="filter-tabs">
+            <button onclick="setFilter('all')" class="tab-btn px-3 py-1.5 rounded-lg transition-colors bg-indigo-600 text-white font-semibold" data-filter="all">Tất cả (<span id="tab-all-count">0</span>)</button>
+            <button onclick="setFilter('eligible')" class="tab-btn px-3 py-1.5 rounded-lg transition-colors hover:bg-slate-800 text-emerald-400 hover:text-emerald-300 font-bold" data-filter="eligible">🟢 Student Đạt (<span id="tab-eligible-count">0</span>)</button>
+            <button onclick="setFilter('claimed')" class="tab-btn px-3 py-1.5 rounded-lg transition-colors hover:bg-slate-800 text-rose-400 hover:text-rose-300 font-semibold" data-filter="claimed">🔴 Student Loại (<span id="tab-claimed-count">0</span>)</button>
+            <button onclick="setFilter('login_error')" class="tab-btn px-3 py-1.5 rounded-lg transition-colors hover:bg-slate-800 text-amber-400 hover:text-amber-300 font-semibold" data-filter="login_error">Sai pass (<span id="tab-login-error-count">0</span>)</button>
+            <button onclick="setFilter('pending')" class="tab-btn px-3 py-1.5 rounded-lg transition-colors hover:bg-slate-800 text-slate-400 hover:text-white" data-filter="pending">Chưa kiểm tra (<span id="tab-pending-count">0</span>)</button>
+          </div>
+
+          <div class="relative w-56">
+            <input type="text" id="search-input" oninput="renderTable()" placeholder="Tìm theo email..." class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none transition-colors" />
+            <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          </div>
+        </div>
+        <div class="flex items-center flex-wrap gap-1.5 pt-1 border-t border-slate-800/70 text-[11px]">
+          <span class="text-slate-500 font-semibold mr-1">Lọc Business:</span>
+          <button onclick="setFilter('biz_eligible')" class="tab-btn px-2.5 py-1 rounded-lg transition-colors hover:bg-slate-800 text-teal-300 font-semibold" data-filter="biz_eligible">🟢 Business ĐẠT (<span id="tab-biz-eligible-count">0</span>)</button>
+          <button onclick="setFilter('biz_ineligible')" class="tab-btn px-2.5 py-1 rounded-lg transition-colors hover:bg-slate-800 text-rose-300 font-semibold" data-filter="biz_ineligible">🔴 Business KHÔNG ĐẠT (<span id="tab-biz-ineligible-count">0</span>)</button>
+        </div>
+      </div>
+
+      <!-- RESULTS DATA TABLE -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl flex flex-col flex-1">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-950/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="py-3 px-3 w-10 text-center">
+                  <input type="checkbox" id="check-all" onchange="toggleSelectAll(this)" class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer" />
+                </th>
+                <th class="py-3 px-2 w-10 text-slate-500 text-center">#</th>
+                <th class="py-3 px-3 min-w-[190px]">Tài khoản (Email)</th>
+                <th class="py-3 px-3 min-w-[110px]">Mật khẩu</th>
+                <th class="py-3 px-3 min-w-[140px]">2FA (Live 30s)</th>
+                <th class="py-3 px-3 min-w-[190px]">GPT Student</th>
+                <th class="py-3 px-3 min-w-[260px]">Business tháng đầu & Bằng chứng</th>
+                <th class="py-3 px-3 min-w-[85px] text-center">Ảnh Student</th>
+                <th class="py-3 px-3 min-w-[145px] text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="accounts-tbody" class="divide-y divide-slate-800/60 text-slate-300">
+              <!-- Rendered rows -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden py-14 flex flex-col items-center justify-center text-center p-6">
+          <div class="w-14 h-14 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-center text-slate-500 mb-2.5">
+            <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+          </div>
+          <h3 class="text-sm font-semibold text-slate-300">Chưa có tài khoản nào</h3>
+          <p class="text-xs text-slate-500 max-w-sm mt-0.5">Dán danh sách vào khung bên trái và nhấn <strong class="text-emerald-400">⚡ Nạp & Bắt đầu kiểm tra ngay</strong>.</p>
+        </div>
+
+        <!-- Table Selection Bottom Bar -->
+        <div id="selection-bar" class="hidden border-t border-slate-800 bg-slate-950 px-5 py-2 flex items-center justify-between text-xs">
+          <span class="text-slate-400">Đã chọn <strong id="selected-count" class="text-indigo-400">0</strong> tài khoản</span>
+          <div class="flex items-center gap-2">
+            <button onclick="checkSelectedBusiness()" class="px-3 py-1 bg-teal-600 hover:bg-teal-500 text-white rounded font-medium">Kiểm tra Business đã chọn</button>
+            <button onclick="checkSelectedAccounts()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-medium">Kiểm tra Student đã chọn</button>
+            <button onclick="deleteSelectedAccounts()" class="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded font-medium">Xóa mục đã chọn</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- SCREENSHOT LIGHTBOX MODAL -->
+  <div id="modal-screenshot" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeScreenshotModal()">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full p-4 shadow-2xl flex flex-col gap-3" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 id="screenshot-title" class="text-sm font-bold text-white">Ảnh chụp màn hình kết quả</h3>
+        <button onclick="closeScreenshotModal()" class="text-slate-400 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="max-h-[75vh] overflow-auto rounded-xl bg-black flex items-center justify-center p-2">
+        <img id="screenshot-img" src="" alt="Screenshot" class="max-w-full max-h-[70vh] object-contain rounded-lg border border-slate-800" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-200 bg-slate-900 border border-slate-700 text-white text-xs px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 pointer-events-none">
+    <span id="toast-icon">✓</span>
+    <span id="toast-msg">Đã copy vào clipboard!</span>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    let allAccounts = [];
+    let currentFilter = 'all';
+    let selectedIds = new Set();
+    let refreshAfterStart = false;
+    let totpTimerSeconds = 30;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchAccounts();
+      setInterval(updateTotpCountdown, 1000);
+      setInterval(checkBackgroundProgress, 2000);
+    });
+
+    async function fetchAccounts() {
+      try {
+        const res = await fetch('/api/accounts');
+        const data = await res.json();
+        allAccounts = data.accounts || [];
+        updateStats(data.stats, data.business_stats);
+        renderTable();
+        handleProgressState(data.progress);
+      } catch (err) {
+        console.error('Fetch accounts error:', err);
+      }
+    }
+
+    function updateStats(stats, businessStats) {
+      if (!stats) return;
+      document.getElementById('stat-total').textContent = stats.total || 0;
+      document.getElementById('stat-eligible').textContent = stats.eligible || 0;
+      document.getElementById('stat-claimed').textContent = stats.claimed || 0;
+      document.getElementById('stat-login-error').textContent = stats.login_error || 0;
+      document.getElementById('stat-pending').textContent = stats.pending || 0;
+
+      document.getElementById('tab-all-count').textContent = stats.total || 0;
+      document.getElementById('tab-eligible-count').textContent = stats.eligible || 0;
+      document.getElementById('tab-claimed-count').textContent = stats.claimed || 0;
+      document.getElementById('tab-login-error-count').textContent = stats.login_error || 0;
+      document.getElementById('tab-pending-count').textContent = stats.pending || 0;
+
+      if (businessStats) {
+        document.getElementById('tab-biz-eligible-count').textContent = businessStats.eligible || 0;
+        document.getElementById('tab-biz-ineligible-count').textContent = businessStats.ineligible || 0;
+      }
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isBusinessBtn = (btn.dataset.filter || '').startsWith('biz_');
+        const basePad = isBusinessBtn ? 'px-2.5 py-1' : 'px-3 py-1.5';
+        if (btn.dataset.filter === filter) {
+          btn.className = `tab-btn ${basePad} rounded-lg transition-colors bg-indigo-600 text-white font-bold`;
+        } else {
+          btn.className = `tab-btn ${basePad} rounded-lg transition-colors hover:bg-slate-800 text-slate-400 hover:text-white`;
+        }
+      });
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('accounts-tbody');
+      const emptyState = document.getElementById('empty-state');
+      const search = document.getElementById('search-input').value.toLowerCase().trim();
+
+      let list = allAccounts.filter(acc => {
+        if (currentFilter !== 'all') {
+          const bizStatus = acc.business?.status || 'pending';
+          if (currentFilter === 'eligible' && acc.status !== 'eligible') return false;
+          else if (currentFilter === 'claimed' && acc.status !== 'claimed') return false;
+          else if (currentFilter === 'login_error' && !['login_error', 'wrong_password'].includes(acc.status)) return false;
+          else if (currentFilter === 'pending' && !['pending', 'pending_login', 'unknown'].includes(acc.status)) return false;
+          else if (currentFilter === 'biz_eligible' && bizStatus !== 'eligible') return false;
+          else if (currentFilter === 'biz_ineligible' && bizStatus !== 'ineligible') return false;
+        }
+        if (search) {
+          const text = `${acc.account} ${acc.notes || ''} ${acc.link || ''} ${acc.business?.details || ''}`.toLowerCase();
+          if (!text.includes(search)) return false;
+        }
+        return true;
+      });
+
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      let html = '';
+      list.forEach((acc, index) => {
+        const isChecked = selectedIds.has(acc.id);
+        const liveTotp = acc.live_totp || {};
+        const totpCode = liveTotp.code || acc.two_fa || '';
+        const isTotp = liveTotp.is_totp;
+
+        let badgeBg = 'bg-slate-800 text-slate-300 border-slate-700';
+        let statusDot = 'bg-slate-500';
+
+        if (acc.status === 'eligible') {
+          badgeBg = 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50 shadow-sm shadow-emerald-950';
+          statusDot = 'bg-emerald-400 badge-pulse';
+        } else if (acc.status === 'claimed') {
+          badgeBg = 'bg-rose-950/80 text-rose-300 border-rose-500/60';
+          statusDot = 'bg-rose-400';
+        } else if (acc.status === 'login_error' || acc.status === 'wrong_password') {
+          badgeBg = 'bg-amber-950/60 text-amber-300 border-amber-500/40';
+          statusDot = 'bg-amber-400';
+        }
+
+        html += `
+          <tr class="hover:bg-slate-800/40 transition-colors ${isChecked ? 'bg-indigo-950/20' : ''}">
+            <td class="py-3 px-3 text-center">
+              <input type="checkbox" onchange="toggleSelectAccount('${acc.id}', this)" ${isChecked ? 'checked' : ''} class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer" />
+            </td>
+            <td class="py-3 px-2 mono text-slate-500 text-center text-[11px]">${index + 1}</td>
+            
+            <!-- Email -->
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-1.5 group">
+                <span class="mono font-bold text-slate-200 select-all text-xs">${escapeHtml(acc.account)}</span>
+                <button onclick="copyToClipboard('${escapeHtml(acc.account)}', 'Đã copy Email')" title="Copy Email" class="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-white transition-opacity">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                </button>
+              </div>
+            </td>
+
+            <!-- Password -->
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-1.5 group">
+                <span id="pass-${acc.id}" class="mono text-slate-400 text-xs" data-pass="${escapeHtml(acc.password)}">••••••••</span>
+                <button onclick="togglePasswordVisibility('${acc.id}')" title="Ẩn/Hiện pass" class="p-0.5 text-slate-500 hover:text-slate-300">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                </button>
+                <button onclick="copyToClipboard('${escapeHtml(acc.password)}', 'Đã copy Pass')" title="Copy Pass" class="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-white transition-opacity">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                </button>
+              </div>
+            </td>
+
+            <!-- 2FA Live 30s -->
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-1.5 group">
+                <span onclick="copyToClipboard('${totpCode}', 'Đã copy 2FA: ${totpCode}')" class="cursor-pointer mono font-bold text-cyan-300 bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-800/60 px-2 py-0.5 rounded text-[11px] transition-colors" title="Click để copy mã 2FA">
+                  ${totpCode || '<span class=\"text-slate-600\">Không có</span>'}
+                </span>
+                ${isTotp ? `<span class="text-[10px] text-cyan-400 mono">(${liveTotp.time_remaining || 0}s)</span>` : ''}
+              </div>
+            </td>
+
+            <!-- Status -->
+            <td class="py-3 px-3">
+              <div class="flex flex-col gap-0.5">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${badgeBg} w-fit">
+                  <span class="w-1.5 h-1.5 rounded-full ${statusDot}"></span>
+                  <span>${escapeHtml(acc.status_label || 'Chưa kiểm tra')}</span>
+                </div>
+                ${acc.details ? `<span class="text-[10px] text-slate-400 truncate max-w-[210px]" title="${escapeHtml(acc.details)}">${escapeHtml(acc.details)}</span>` : ''}
+              </div>
+            </td>
+
+            <!-- Business Result & Proof -->
+            <td class="py-3 px-3">
+              ${(() => {
+                const biz = acc.business || {};
+                const rawStatus = biz.status || 'pending';
+                const bStatus = rawStatus === 'review' ? 'ineligible' : rawStatus;
+                let bBadge = 'bg-slate-800 text-slate-300 border-slate-700';
+                let bDot = 'bg-slate-500';
+                let bLabel = biz.label || 'Chưa kiểm tra';
+                if (bStatus === 'eligible') {
+                  bBadge = 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50';
+                  bDot = 'bg-emerald-400';
+                  bLabel = 'ĐẠT';
+                } else if (bStatus === 'ineligible') {
+                  bBadge = 'bg-rose-950/75 text-rose-300 border-rose-500/50';
+                  bDot = 'bg-rose-400';
+                  bLabel = 'KHÔNG ĐẠT';
+                }
+                const hasImg = /^business_[a-f0-9]{32}\.png$/.test(biz.screenshot || '');
+                return `
+                  <div class="flex flex-col gap-1.5">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${bBadge} w-fit">
+                      <span class="w-1.5 h-1.5 rounded-full ${bDot}"></span>
+                      <span>${escapeHtml(bLabel)}</span>
+                    </div>
+                    ${biz.details ? `<div class="text-[11px] text-slate-300 leading-snug max-w-[260px]">${escapeHtml(biz.details)}</div>` : ''}
+                    ${hasImg ? `
+                      <button title="Bấm để phóng to ảnh Business" onclick="viewScreenshot('${biz.screenshot}', 'Business - ${escapeHtml(acc.account)}')" class="group relative w-36 rounded-lg overflow-hidden border border-slate-700 hover:border-teal-400 transition-colors text-left">
+                        <img class="w-36 h-20 object-cover object-top bg-slate-950" loading="lazy" src="/screenshots/${biz.screenshot}" alt="Bằng chứng ưu đãi Business">
+                        <span class="block bg-slate-950/90 text-[10px] text-teal-300 px-2 py-0.5 text-center group-hover:text-white">Phóng to ảnh</span>
+                      </button>
+                    ` : ''}
+                    ${(bStatus === 'review' || biz.needs_manual) ? `<button class="text-[11px] text-teal-300 hover:text-teal-200 underline w-fit" onclick="openBusinessSession('${acc.id}')">Mở phiên thủ công</button>` : ''}
+                  </div>
+                `;
+              })()}
+            </td>
+            <td class="py-3 px-3 text-center">
+              ${acc.screenshot ? `
+                <button onclick="viewScreenshot('${acc.screenshot}', '${escapeHtml(acc.account)}')" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[11px] font-medium transition-colors border border-slate-700">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                  <span>Xem ảnh</span>
+                </button>
+              ` : '<span class="text-[11px] text-slate-600">-</span>'}
+            </td>
+
+            <!-- Actions -->
+            <td class="py-3 px-3 text-right">
+              <div class="flex items-center justify-end gap-1">
+                <button onclick="checkSingleBusiness('${acc.id}')" title="Kiểm tra lại Business cho tài khoản này" class="px-1.5 py-1 bg-teal-900/60 hover:bg-teal-600 text-teal-300 hover:text-white rounded-lg text-[10px] font-bold transition-colors border border-teal-700/50">
+                  Biz
+                </button>
+
+                <button onclick="checkSingleAccount('${acc.id}', this)" title="Tự động đăng nhập & kiểm tra lại GPT Student" class="p-1.5 bg-slate-800 hover:bg-emerald-600 text-slate-300 hover:text-white rounded-lg transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                </button>
+
+                <button onclick="openAssistBrowser('${acc.id}', this)" title="Mở trình duyệt cách ly thủ công" class="p-1.5 bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white rounded-lg transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                </button>
+
+                <button onclick="copyAccountCombo('${acc.id}')" title="Copy Combo 4 trường" class="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                </button>
+
+                <button onclick="deleteAccount('${acc.id}')" title="Xóa tài khoản này" class="p-1.5 hover:bg-rose-950 hover:text-rose-400 text-slate-500 rounded-lg transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+      updateSelectionBar();
+    }
+
+    function togglePasswordVisibility(id) {
+      const el = document.getElementById(`pass-${id}`);
+      if (!el) return;
+      el.textContent = el.textContent === '••••••••' ? el.dataset.pass : '••••••••';
+    }
+
+    // Direct Quick-Input Submit & Auto-Start Check
+    async function submitAndStartAutoCheck() {
+      const text = document.getElementById('quick-textarea').value.trim();
+      if (!text) {
+        showToast('Vui lòng dán danh sách tài khoản vào ô!', '✗');
+        return;
+      }
+      const appendMode = document.getElementById('opt-append').checked;
+      const showBrowser = document.getElementById('opt-show-browser').checked;
+
+      showToast('Đang nạp và bắt đầu tự động đăng nhập kiểm tra...');
+      try {
+        const res = await fetch('/api/accounts/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            raw_text: text,
+            append_mode: appendMode,
+            auto_start_check: true,
+            headless: !showBrowser
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Đã nạp ${data.added} tài khoản & đang tự động kiểm tra!`);
+          document.getElementById('quick-textarea').value = '';
+          previewQuickCount();
+          fetchAccounts();
+        }
+      } catch (err) {
+        showToast('Lỗi khi nạp dữ liệu', '✗');
+      }
+    }
+
+    async function submitOnlyImport() {
+      const text = document.getElementById('quick-textarea').value.trim();
+      if (!text) {
+        showToast('Vui lòng dán danh sách tài khoản!', '✗');
+        return;
+      }
+      const appendMode = document.getElementById('opt-append').checked;
+
+      try {
+        const res = await fetch('/api/accounts/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ raw_text: text, append_mode: appendMode, auto_start_check: false })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Đã thêm ${data.added} tài khoản mới`);
+          document.getElementById('quick-textarea').value = '';
+          previewQuickCount();
+          fetchAccounts();
+        }
+      } catch (err) {
+        showToast('Lỗi khi nạp dữ liệu', '✗');
+      }
+    }
+
+    function previewQuickCount() {
+      const text = document.getElementById('quick-textarea').value.trim();
+      const lines = text.split('\n').filter(l => l.trim() && !l.trim().startsWith('#'));
+      document.getElementById('quick-count-preview').textContent = `${lines.length} tài khoản hợp lệ`;
+    }
+
+    function fillSampleData() {
+      const sample = [
+        "user01@gmail.com|MyPass@2026|JBSWY3DPEHPK3PXP",
+        "user02@gmail.com|OpenAI@2026|GEZDGNBVGY3TQOJQ",
+        "user03@gmail.com|SecretKey#99|HXDMVJECJJWSRB3H"
+      ].join('\n');
+      document.getElementById('quick-textarea').value = sample;
+      previewQuickCount();
+    }
+
+    async function checkSingleAccount(accountId, btn) {
+      if (btn) btn.innerHTML = '<span class="animate-spin inline-block">↻</span>';
+      const showBrowser = document.getElementById('opt-show-browser').checked;
+      showToast('Đang mở trình duyệt kiểm tra tự động...');
+      try {
+        const res = await fetch('/api/accounts/check-single', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id: accountId, headless: !showBrowser })
+        });
+        const data = await res.json();
+        if (data.success && data.account) {
+          fetchAccounts();
+          showToast(`Kết quả: ${data.account.status_label}`);
+        }
+      } catch (err) {
+        showToast('Lỗi khi kiểm tra tài khoản!', '✗');
+      } finally {
+        if (btn) btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>';
+      }
+    }
+
+    async function openBusinessSession(id) {
+      try {
+        const response = await fetch('/api/accounts/business-sign-in', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id: id })
+        });
+        const result = await response.json();
+        showToast(result.message || result.detail);
+      } catch {
+        showToast('Không mở được phiên Business', '✗');
+      }
+    }
+
+    async function startBatchCheck(onlyPending = true, business = false) {
+      const showBrowser = document.getElementById('opt-show-browser').checked;
+      const appendMode = document.getElementById('opt-append').checked;
+      const input = document.getElementById('quick-textarea');
+      const submitted = business ? input.value.trim() : '';
+      try {
+        const url = submitted ? '/api/accounts/bulk' : business ? '/api/accounts/check-business' : '/api/accounts/check-batch';
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(submitted ? {
+            raw_text: submitted, check_mode: 'business', append_mode: appendMode, auto_start_check: true, headless: !showBrowser
+          } : {
+            only_pending: onlyPending,
+            account_ids: business && selectedIds.size ? Array.from(selectedIds) : null,
+            headless: !showBrowser
+          })
+        });
+        const data = await res.json();
+        showToast(data.message || data.detail || 'Không bắt đầu được lượt kiểm tra');
+        if (data.success && submitted && input.value.trim() === submitted) {
+          input.value = '';
+          previewQuickCount();
+        }
+        refreshAfterStart = data.success;
+        checkBackgroundProgress();
+      } catch (err) {
+        showToast('Lỗi khi bắt đầu tiến trình', '✗');
+      }
+    }
+
+    async function checkSingleBusiness(accountId) {
+      const showBrowser = document.getElementById('opt-show-browser').checked;
+      try {
+        const res = await fetch('/api/accounts/check-business', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_ids: [accountId], headless: !showBrowser })
+        });
+        const data = await res.json();
+        showToast(data.message || data.detail || 'Không thể kiểm tra Business');
+        refreshAfterStart = data.success;
+        checkBackgroundProgress();
+      } catch (err) {
+        showToast('Lỗi khi kiểm tra Business', '✗');
+      }
+    }
+
+    async function stopBatchCheck() {
+      await fetch('/api/accounts/stop-check', { method: 'POST' });
+      showToast('Đang dừng lại...');
+    }
+
+    async function checkBackgroundProgress() {
+      try {
+        const res = await fetch('/api/accounts');
+        const data = await res.json();
+        const wasRunning = !document.getElementById('progress-container').classList.contains('hidden');
+        handleProgressState(data.progress);
+        updateStats(data.stats, data.business_stats);
+        if (wasRunning || data.progress?.is_running || refreshAfterStart) {
+          refreshAfterStart = false;
+          allAccounts = data.accounts;
+          renderTable();
+        }
+      } catch (e) {}
+    }
+
+    function handleProgressState(progress) {
+      const container = document.getElementById('progress-container');
+      const modeLabel = document.getElementById('progress-mode-label');
+      const bar = document.getElementById('progress-bar');
+      const counter = document.getElementById('progress-counter');
+      const curAccount = document.getElementById('progress-account');
+
+      if (progress && progress.is_running) {
+        container.classList.remove('hidden');
+        if (modeLabel) {
+          modeLabel.textContent = progress.mode === 'business' ? 'Đang kiểm tra Business' : 'Đang kiểm tra GPT Student';
+        }
+        const pct = progress.total > 0 ? Math.round((progress.current_index / progress.total) * 100) : 0;
+        bar.style.width = `${pct}%`;
+        counter.textContent = `${progress.current_index} / ${progress.total} (${pct}%)`;
+        curAccount.textContent = progress.current_account || 'Đang xử lý...';
+      } else {
+        container.classList.add('hidden');
+      }
+    }
+
+    function exportBusinessEligible() {
+      window.location.href = '/api/export?filter_status=biz_eligible&format_type=raw&separator=%7C';
+    }
+
+    function exportEligibleOnly() {
+      window.location.href = '/api/export?filter_status=eligible&format_type=raw&separator=%7C';
+    }
+
+    async function cleanDisqualifiedAccounts() {
+      if (!confirm('Bạn có chắc muốn xóa tất cả các tài khoản ĐÃ NHẬN (LOẠI)?')) return;
+      const res = await fetch('/api/accounts?filter_type=claimed', { method: 'DELETE' });
+      const data = await res.json();
+      fetchAccounts();
+      showToast(`Đã xóa ${data.deleted || 0} tài khoản đã nhận`);
+    }
+
+    async function openAssistBrowser(accountId, btn) {
+      showToast('Đang mở trình duyệt...');
+      try {
+        await fetch('/api/accounts/open-browser', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id: accountId })
+        });
+      } catch (err) {
+        showToast('Lỗi khi mở trình duyệt', '✗');
+      }
+    }
+
+    function copyAccountCombo(accountId) {
+      const acc = allAccounts.find(a => a.id === accountId);
+      if (!acc) return;
+      const combo = `${acc.account}|${acc.password}|${acc.two_fa}|${acc.link}`;
+      copyToClipboard(combo, 'Đã copy combo 4 trường!');
+    }
+
+    async function deleteAccount(accountId) {
+      if (!confirm('Bạn có chắc muốn xóa tài khoản này?')) return;
+      try {
+        await fetch(`/api/accounts/${accountId}`, { method: 'DELETE' });
+        allAccounts = allAccounts.filter(a => a.id !== accountId);
+        selectedIds.delete(accountId);
+        fetchAccounts();
+        showToast('Đã xóa tài khoản');
+      } catch (err) {
+        showToast('Lỗi khi xóa tài khoản', '✗');
+      }
+    }
+
+    function toggleSelectAccount(id, checkbox) {
+      if (checkbox.checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+      updateSelectionBar();
+    }
+
+    function toggleSelectAll(master) {
+      const isChecked = master.checked;
+      allAccounts.forEach(a => {
+        if (isChecked) selectedIds.add(a.id);
+        else selectedIds.delete(a.id);
+      });
+      renderTable();
+    }
+
+    function updateSelectionBar() {
+      const bar = document.getElementById('selection-bar');
+      const counter = document.getElementById('selected-count');
+      if (selectedIds.size > 0) {
+        bar.classList.remove('hidden');
+        counter.textContent = selectedIds.size;
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    async function checkSelectedBusiness() {
+      if (selectedIds.size === 0) return;
+      const showBrowser = document.getElementById('opt-show-browser').checked;
+      const res = await fetch('/api/accounts/check-business', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          account_ids: Array.from(selectedIds),
+          headless: !showBrowser
+        })
+      });
+      const data = await res.json();
+      showToast(data.message || `Bắt đầu kiểm tra Business ${selectedIds.size} tài khoản đã chọn`);
+      refreshAfterStart = data.success;
+      checkBackgroundProgress();
+    }
+
+    async function checkSelectedAccounts() {
+      if (selectedIds.size === 0) return;
+      const showBrowser = document.getElementById('opt-show-browser').checked;
+      await fetch('/api/accounts/check-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          account_ids: Array.from(selectedIds),
+          only_pending: false,
+          headless: !showBrowser
+        })
+      });
+      showToast(`Bắt đầu kiểm tra ${selectedIds.size} tài khoản đã chọn`);
+      checkBackgroundProgress();
+    }
+
+    async function deleteAllAccounts() {
+      const total = allAccounts.length;
+      if (!total) return showToast('Danh sách đang trống');
+      if (!confirm(`Xóa toàn bộ ${total} tài khoản khỏi danh sách, kể cả các dòng đang bị ẩn bởi bộ lọc? Thao tác này không thể hoàn tác.`)) return;
+      try {
+        const response = await fetch('/api/accounts?filter_type=all', { method: 'DELETE' });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.detail || 'Xóa danh sách thất bại');
+        selectedIds.clear();
+        document.getElementById('check-all').checked = false;
+        updateSelectionBar();
+        await fetchAccounts();
+        showToast(`Đã xóa ${data.count} tài khoản khỏi danh sách`);
+      } catch (err) {
+        showToast(err.message, '✗');
+      }
+    }
+
+    async function deleteSelectedAccounts() {
+      if (!confirm(`Xóa ${selectedIds.size} tài khoản đã chọn?`)) return;
+      for (const id of selectedIds) {
+        await fetch(`/api/accounts/${id}`, { method: 'DELETE' });
+      }
+      selectedIds.clear();
+      fetchAccounts();
+      showToast('Đã xóa các tài khoản đã chọn');
+    }
+
+    function updateTotpCountdown() {
+      const now = Math.floor(Date.now() / 1000);
+      totpTimerSeconds = 30 - (now % 30);
+      const timerEl = document.getElementById('totp-timer');
+      if (timerEl) timerEl.textContent = `${totpTimerSeconds}s`;
+      if (totpTimerSeconds === 30 || totpTimerSeconds === 1) {
+        fetchAccounts();
+      }
+    }
+
+    // Screenshot Lightbox
+    function viewScreenshot(filename, accountEmail) {
+      document.getElementById('screenshot-title').textContent = `Ảnh chụp kết quả: ${accountEmail}`;
+      document.getElementById('screenshot-img').src = `/screenshots/${filename}`;
+      document.getElementById('modal-screenshot').classList.remove('hidden');
+    }
+
+    function closeScreenshotModal() {
+      document.getElementById('modal-screenshot').classList.add('hidden');
+    }
+
+    function showToast(msg, icon = '✓') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-24', 'opacity-0');
+      }, 2400);
+    }
+
+    function copyToClipboard(text, successMsg = 'Đã copy!') {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(successMsg);
+      }).catch(() => {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast(successMsg);
+      });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+profiles/
+data/
+screenshots/
+.env
+.env.*
+*.log
+.venv/
+venv/
